@@ -546,6 +546,8 @@ fn an_imported_track_does_not_play_into_the_new_bus_of_a_folder_that_has_the_nam
     assert_ne!(output(&e, "T3 1"), folder_bus(&e, "Song"));
 }
 
+/// The imported `T3` plays into a bus here, so it is no listener on it. That bus is not the folder's either, though a
+/// track here plays into it: the donor's `T3` has its name, and nothing tells it from one that an earlier import made.
 #[test]
 fn an_imported_output_does_not_count_as_a_listener_on_a_local_bus() {
     let (mut e, mut donor) = (session(), session());
@@ -553,7 +555,9 @@ fn an_imported_output_does_not_count_as_a_listener_on_a_local_bus() {
         song.execute("track.output", &json!({"tracks": ["T3"], "output": "Folder 1 1 Bus"})).unwrap();
     }
     import(&mut e, &donor, &["T3", "Folder 1"]);
-    assert_eq!(folder_bus(&e, "Folder 1 1"), output(&e, "T3"));
+    assert_ne!(folder_bus(&e, "Folder 1 1"), output(&e, "T3"));
+    assert_ne!(folder_bus(&e, "Folder 1 1"), output(&e, "T3 1"));
+    assert_eq!(output(&e, "T3 1"), output(&e, "T3"), "the track is still matched by the name of its bus");
 }
 
 #[test]
@@ -604,7 +608,7 @@ fn an_imported_folder_that_gets_another_name_still_hears_its_tracks() {
 /// Here, the new bus of `Folder 1 1` would be `Folder 1 1 Bus`, which `T3` of the donor plays into.
 #[test]
 fn the_new_bus_of_an_imported_folder_has_no_name_that_the_donor_uses_for_another() {
-    for imports in [&[&["Folder 1", "T3"][..]][..], &[&["Folder 1"], &["T3"]], &[&["T3"], &["Folder 1"]]] {
+    for imports in [&[&["Folder 1", "T3"][..]][..], &[&["Folder 1"], &["T3"]], &[&["T3"], &["Folder 1"]], &[&["T3"], &["Folder 1", "T3"]]] {
         let (mut e, mut donor) = (Engine::default(), session());
         e.execute("track.new", &json!({"name": "Folder 1"})).unwrap();
         e.execute("track.input", &json!({"tracks": ["Folder 1"], "input": "Folder 1 Bus"})).unwrap();

@@ -1075,7 +1075,8 @@ fn import_output_route(s: &mut Session, donor: &Session, track: &str, route: Rou
 /// and becomes no route, as an unavailable path does. A folder that sums its tracks gets a bus of its own when a track
 /// here hears the one of that name already, and the folders that hear one bus with it share that. It is called after the
 /// folder as it is named here, when the donor's bus has its name from the folder's, and it is not made with the name of
-/// another of the donor's busses, whose tracks would find it, nor with the name of an output path.
+/// another of the donor's busses, whose tracks would find it (a bus here with that name is never taken for the folder,
+/// whatever plays into it), nor with the name of an output path.
 /// `tracks` holds each of the donor's tracks with what it is here.
 fn import_busses(s: &mut Session, donor: &Session, tracks: &[(TrackId, TrackId)], missing: &mut Vec<String>) {
     let output_path = |s: &Session, name: &str| s.outputs.iter().any(|path| path.name.eq_ignore_ascii_case(name));
@@ -1083,7 +1084,6 @@ fn import_busses(s: &mut Session, donor: &Session, tracks: &[(TrackId, TrackId)]
     let folders = super::track::summing_folders(donor, &ids);
     let mut busses: std::collections::BTreeMap<u64, BusId> = Default::default();
     let mut blocked: std::collections::BTreeSet<u64> = Default::default();
-    let before: Vec<BusId> = s.busses.iter().map(|bus| bus.id).collect();
     for mixer in ids.iter().filter_map(|id| donor.track(*id)).map(|t| &t.mixer) {
         let sends = mixer.sends.iter().flatten().map(|send| &send.target);
         for route in [&mixer.input, &mixer.output].into_iter().chain(sends) {
@@ -1117,14 +1117,11 @@ fn import_busses(s: &mut Session, donor: &Session, tracks: &[(TrackId, TrackId)]
                 })
             };
             let donors = |name: &str| donor.busses.iter().any(|other| other.id != b && other.name.eq_ignore_ascii_case(name));
-            // A bus that another of the donor's busses has the name of is matched by name only when it was here before
-            // the import and a track of this import plays into it. Otherwise nothing tells it from one that an earlier
-            // import made for another route, or that this import makes for one, and it is not the folder's.
-            let matched = |name: &str| s.bus_by_name(name).is_some_and(|bus| before.contains(&bus.id) && busses.values().any(|id| *id == bus.id));
+            // A name that another of the donor's busses has is never the folder's: a bus of that name here may be one that
+            // an earlier import or this import made for that route, and nothing tells it from one a local track made.
             let donor_output = |name: &str| donor.outputs.iter().any(|path| path.name.eq_ignore_ascii_case(name));
             let blocked_output = |name: &str| s.bus_by_name(name).is_none() && output_path(s, name);
-            let taken =
-                |name: &str| heard(name) || (donors(name) && !matched(name)) || blocked_output(name) || (name != bus.name && donor_output(name));
+            let taken = |name: &str| heard(name) || donors(name) || blocked_output(name) || (name != bus.name && donor_output(name));
             // The donor's name as long as it is free or nothing here hears that bus: the folder's tracks find it by that.
             let mut name = bus.name.clone();
             if here.name != there.name && super::track::bus_named_after(&name, &there.name) && heard(&name) {

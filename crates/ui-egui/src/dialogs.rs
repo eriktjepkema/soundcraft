@@ -1074,6 +1074,7 @@ fn path_prompt_form(app: &mut SoundApp, ui: &mut egui::Ui, cmd: &str, path: &mut
             | "session.save_template"
             | "file.export_selected_tracks_as_session"
             | "file.export_session_text"
+            | "file.export_midi"
             | "file.export_sibelius"
             | "file.print_score"
             | "file.export_clip_groups"

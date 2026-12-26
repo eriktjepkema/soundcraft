@@ -212,8 +212,6 @@ impl Bundle {
             gui: Arc::new(GuiLink::default()),
             raw: Vec::with_capacity(EVENT_CAP),
             out_params: Vec::with_capacity(EVENT_CAP),
-            active: false,
-            processing: false,
             max_frames: 0,
             created: true,
             _host: host,
@@ -243,6 +241,8 @@ impl Bundle {
                 plugin,
                 gui,
                 params: inst.params,
+                ports: inst.ports,
+                latency: inst.latency,
                 state: inst.state_ext,
                 alive: true,
                 created: false,
@@ -250,6 +250,7 @@ impl Bundle {
                 window: None,
                 sizer: None,
                 closing: false,
+                title: String::new(),
                 #[cfg(all(unix, not(target_os = "macos")))]
                 timer: inst.extension::<clap_plugin_timer_support>(CLAP_EXT_TIMER_SUPPORT),
                 #[cfg(all(unix, not(target_os = "macos")))]

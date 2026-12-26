@@ -617,6 +617,28 @@ fn a_bounce_and_a_save_with_the_same_name_are_refused_without_an_extension_too()
     assert!(!dir.join("mix").exists() && !dir.join("mix.scraft").exists());
 }
 
+/// A save to `out` stages `out.scraft.tmp` and removes what has that name first.
+#[test]
+fn a_file_at_the_staging_name_of_a_save_is_not_deleted() {
+    let dir = sandbox_with_session("staging-name");
+    let staging = dir.join("out.scraft.tmp");
+    std::fs::copy(dir.join("s.txt"), &staging).unwrap();
+    let bytes = std::fs::read(&staging).unwrap();
+    for (args, file) in [
+        (&["script", "out.scraft.tmp", "--save", "out"][..], "script file"),
+        (&["run", "--in", "out.scraft.tmp", "--save", "out.scraft"], "--in session"),
+        (&["run", "--demo", "--bounce", "out.scraft.tmp", "--replace", "--save", "out.scraft"], "--bounce file"),
+    ] {
+        assert_usage_error(&invoke(&dir, args), &format!("the {file} out.scraft.tmp has the name --save stages the session under"));
+    }
+    assert_eq!(std::fs::read(&staging).unwrap(), bytes);
+    assert!(!dir.join("out.scraft").exists());
+    // A leftover no argument names doesn't stop the save.
+    let got = invoke(&dir, &["script", "s.txt", "--save", "out"]);
+    assert_eq!(got.code, 0, "{}", got.stderr);
+    assert!(dir.join("out.scraft").is_file());
+}
+
 #[cfg(unix)]
 #[test]
 fn an_output_linked_to_the_input_is_refused() {
@@ -680,6 +702,8 @@ fn failed_in_place_convert_keeps_the_input() {
     use std::os::unix::fs::PermissionsExt;
     let dir = sandbox("in-place-fails");
     let before = std::fs::read(dir.join("in.wav")).unwrap();
+    let files = || std::fs::read_dir(&dir).unwrap().count();
+    let count = files();
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
     let can_create = std::fs::File::create(dir.join("probe")).is_ok();
     if !can_create {
@@ -688,7 +712,7 @@ fn failed_in_place_convert_keeps_the_input() {
         assert_eq!(std::fs::read(dir.join("in.wav")).unwrap(), before);
     }
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
-    assert!(std::fs::read_dir(&dir).unwrap().all(|e| !e.unwrap().file_name().to_string_lossy().ends_with(".part")));
+    assert_eq!(files(), count + usize::from(can_create), "no half-written file stays behind");
 }
 
 /// An in-place output that is a link to the input replaces the input, and the link stays a link.
@@ -707,6 +731,11 @@ fn in_place_through_a_link_replaces_the_linked_input() {
     let got = invoke(&dir, &["run", "--in", "s.scraft", "--cmd", "track.new", "--save", "link", "--in-place"]);
     assert_eq!(got.stdout.lines().next(), Some("track.new: {\"tracks\":[2]}"), "{}", got.stderr);
     assert_eq!(invoke(&dir, &["run", "--in", "s.scraft", "--cmd", "track.new"]).stdout, "track.new: {\"tracks\":[3]}\n");
+    // The save is staged beside s.scraft, not beside the link.
+    std::fs::copy(dir.join("s.txt"), dir.join("s.scraft.tmp")).unwrap();
+    let got = invoke(&dir, &["script", "s.scraft.tmp", "--in", "s.scraft", "--save", "link.scraft", "--in-place"]);
+    assert_usage_error(&got, "the script file s.scraft.tmp has the name --save stages the session under");
+    assert!(dir.join("s.scraft.tmp").is_file());
     for link in ["link.wav", "link.scraft"] {
         assert!(dir.join(link).symlink_metadata().unwrap().file_type().is_symlink(), "{link}");
     }

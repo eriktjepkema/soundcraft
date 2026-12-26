@@ -1102,7 +1102,7 @@ mod audio_health_tests {
 mod io_setup_tests {
     use super::*;
     use egui_kittest::Harness;
-    use egui_kittest::kittest::{NodeT, Queryable};
+    use egui_kittest::kittest::Queryable;
 
     #[test]
     fn widening_bus_rows_gives_the_name_editors_the_spare_space() {
